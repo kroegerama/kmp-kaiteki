@@ -10,6 +10,13 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 
+/** Creates an [ImageBitmap] from non-premultiplied ARGB [pixels], stored row by row. */
+internal expect fun createImageBitmap(
+    pixels: IntArray,
+    width: Int,
+    height: Int
+): ImageBitmap
+
 /** Draws a small decoded placeholder [image] stretched to the draw size, scaled bilinearly. */
 internal class PlaceholderBitmapPainter(
     private val image: ImageBitmap,

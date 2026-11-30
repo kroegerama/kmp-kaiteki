@@ -24,5 +24,6 @@ internal actual fun createImageBitmap(
     val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.UNPREMUL, ColorSpace.sRGB)
     val bitmap = Bitmap()
     bitmap.installPixels(info, bytes, width * 4)
+    bitmap.setImmutable()
     return bitmap.asComposeImageBitmap()
 }

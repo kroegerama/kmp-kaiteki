@@ -34,13 +34,6 @@ import com.kroegerama.kmp.kaiteki.feature.ThumbHash
 import kotlin.math.PI
 import kotlin.math.cos
 
-/** Creates an [ImageBitmap] from non-premultiplied ARGB [pixels], stored row by row. */
-internal expect fun createImageBitmap(
-    pixels: IntArray,
-    width: Int,
-    height: Int
-): ImageBitmap
-
 /**
  * Decodes the Base64 encoded [thumbHash] and remembers the result across recompositions.
  *
@@ -248,23 +241,23 @@ private inline fun forEachTriangle(nx: Int, ny: Int, block: (index: Int, cx: Int
 /** Decodes the reference rendering ([ThumbHash.width] by [ThumbHash.height]) as non-premultiplied ARGB pixels, row by row. */
 @OptIn(ExperimentalKaitekiApi::class)
 internal fun ThumbHash.toArgbPixels(): IntArray {
+    val n = ThumbHashLuminanceGrid
+    val cosX = DoubleArray(width * n) { cos(PI / width * (it / n + 0.5) * (it % n)) }
+    val cosY = DoubleArray(height * n) { cos(PI / height * (it / n + 0.5) * (it % n)) }
     val pixels = IntArray(width * height)
-    val alphaSize = if (hasAlpha) 5 else 1
-    val fx = DoubleArray(ThumbHashLuminanceGrid)
-    val fy = DoubleArray(ThumbHashLuminanceGrid)
-    fun sum(coefficients: FloatArray, nx: Int, ny: Int): Double {
+    fun sum(coefficients: FloatArray, nx: Int, ny: Int, xOffset: Int, yOffset: Int): Double {
         var value = 0.0
-        forEachTriangle(nx, ny) { index, cx, cy -> value += coefficients[index] * fx[cx] * fy[cy] }
+        forEachTriangle(nx, ny) { index, cx, cy -> value += coefficients[index] * cosX[xOffset + cx] * cosY[yOffset + cy] }
         return value
     }
     for (y in 0..<height) {
-        for (c in fy.indices) fy[c] = cos(PI / height * (y + 0.5) * c)
+        val yOffset = y * n
         for (x in 0..<width) {
-            for (c in fx.indices) fx[c] = cos(PI / width * (x + 0.5) * c)
-            val l = sum(lCoefficients, lx, ly)
-            val p = sum(pCoefficients, 3, 3)
-            val q = sum(qCoefficients, 3, 3)
-            val a = sum(aCoefficients, alphaSize, alphaSize)
+            val xOffset = x * n
+            val l = sum(lCoefficients, lx, ly, xOffset, yOffset)
+            val p = sum(pCoefficients, 3, 3, xOffset, yOffset)
+            val q = sum(qCoefficients, 3, 3, xOffset, yOffset)
+            val a = if (hasAlpha) sum(aCoefficients, 5, 5, xOffset, yOffset) else 1.0
             val b = l - 2.0 / 3.0 * p
             val r = (3 * l - b + q) / 2
             val g = r - q
