@@ -53,7 +53,7 @@ public fun callingCodeCountryForPhoneNumber(phoneNumber: String): CallingCodeCou
     val start = phoneNumber.indexOfFirst { it == '+' || it in '0'..'9' }
     if (start < 0) return null
     val international = when {
-        phoneNumber[start] == '+' ->phoneNumber.substring(start + 1)
+        phoneNumber[start] == '+' -> phoneNumber.substring(start + 1)
         phoneNumber.startsWith("00", start) -> phoneNumber.substring(start + 2)
         else -> return null
     }
