@@ -11,9 +11,9 @@ plugins {
 
 val generateKaitekiVersion = tasks.register("generateKaitekiVersion") {
     group = "build"
-    description = "Generates KaitekiVersion.kt from the kaiteki.version Gradle property."
+    description = "Generates KaitekiVersion.kt from the version Gradle property."
 
-    val kaitekiVersion = providers.gradleProperty("kaiteki.version")
+    val kaitekiVersion = providers.gradleProperty("version")
     val packageName = "com.kroegerama.kmp.kaiteki"
     val outputDirectory = layout.buildDirectory.dir("generated/kaitekiVersion/kotlin")
     inputs.property("kaitekiVersion", kaitekiVersion)

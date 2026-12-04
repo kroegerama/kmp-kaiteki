@@ -9,9 +9,6 @@ plugins {
     alias(libs.plugins.vanniktech.maven.publish) apply false
 }
 
-val projectVersion = providers.gradleProperty("kaiteki.version").get()
-logger.lifecycle("kaiteki.version $projectVersion")
-
 val projectGroup = "com.kroegerama.kmp.kaiteki"
 val projectDescription = "A set of helper classes for modern Kotlin multiplatform projects."
 val projectUrl = "https://github.com/kroegerama/kmp-kaiteki"
@@ -43,7 +40,6 @@ val pomAction = Action<MavenPom> {
 }
 
 allprojects {
-    version = projectVersion
     group = projectGroup
     description = projectDescription
 
