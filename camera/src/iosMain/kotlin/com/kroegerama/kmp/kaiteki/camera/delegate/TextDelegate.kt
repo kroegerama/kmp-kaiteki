@@ -11,7 +11,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.alloc
-import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
@@ -32,21 +31,17 @@ import platform.CoreMedia.CMGetAttachment
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
 import platform.CoreMedia.kCMSampleBufferAttachmentKey_DroppedFrameReason
-import platform.CoreVideo.CVPixelBufferGetBaseAddress
-import platform.CoreVideo.CVPixelBufferGetBytesPerRow
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
-import platform.CoreVideo.CVPixelBufferLockBaseAddress
 import platform.CoreVideo.CVPixelBufferPoolCreate
 import platform.CoreVideo.CVPixelBufferPoolCreatePixelBuffer
 import platform.CoreVideo.CVPixelBufferPoolRef
 import platform.CoreVideo.CVPixelBufferPoolRefVar
+import platform.CoreVideo.CVPixelBufferPoolRelease
 import platform.CoreVideo.CVPixelBufferRef
 import platform.CoreVideo.CVPixelBufferRefVar
 import platform.CoreVideo.CVPixelBufferRelease
-import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.CoreVideo.kCVPixelBufferHeightKey
-import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.CoreVideo.kCVPixelBufferPixelFormatTypeKey
 import platform.CoreVideo.kCVPixelBufferWidthKey
 import platform.CoreVideo.kCVPixelFormatType_32BGRA
@@ -58,8 +53,13 @@ import platform.ImageIO.kCGImagePropertyOrientationLeft
 import platform.ImageIO.kCGImagePropertyOrientationRight
 import platform.ImageIO.kCGImagePropertyOrientationUp
 import platform.Vision.VNImageRequestHandler
+import platform.VideoToolbox.VTPixelTransferSessionCreate
+import platform.VideoToolbox.VTPixelTransferSessionInvalidate
+import platform.VideoToolbox.VTPixelTransferSessionRef
+import platform.VideoToolbox.VTPixelTransferSessionRefVar
+import platform.VideoToolbox.VTPixelTransferSessionTransferImage
 import platform.darwin.NSObject
-import platform.posix.memcpy
+import platform.darwin.noErr
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -73,7 +73,13 @@ internal class TextDelegate(
 ) : NSObject(), AVCaptureVideoDataOutputSampleBufferDelegateProtocol {
 
     private val isProcessing = AtomicBoolean(false)
+
+    // Accessed only on the sample buffer queue.
+    private var released = false
     private var bufferPool: CVPixelBufferPoolRef? = null
+    private var poolWidth = 0uL
+    private var poolHeight = 0uL
+    private var transferSession: VTPixelTransferSessionRef? = null
 
     private val processor = OCRProcessor(
         minConfidence = minConfidence,
@@ -86,7 +92,7 @@ internal class TextDelegate(
         didOutputSampleBuffer: CMSampleBufferRef?,
         fromConnection: AVCaptureConnection
     ) {
-        if (didOutputSampleBuffer == null) return
+        if (didOutputSampleBuffer == null || released) return
         if (!isProcessing.compareAndSet(expectedValue = false, newValue = true)) return
         val pixelBuffer = CMSampleBufferGetImageBuffer(didOutputSampleBuffer) ?: run {
             isProcessing.store(false)
@@ -154,8 +160,35 @@ internal class TextDelegate(
         NSLog("captureOutput didDrop: %@", reason)
     }
 
+    /** Frees the buffer pool and transfer session; call on the sample buffer queue after the delegate was detached. */
+    fun dispose() {
+        released = true
+        bufferPool?.let(::CVPixelBufferPoolRelease)
+        bufferPool = null
+        transferSession?.let { session ->
+            VTPixelTransferSessionInvalidate(session)
+            CFRelease(session)
+        }
+        transferSession = null
+    }
+
+    private fun getOrCreateTransferSession(): VTPixelTransferSessionRef? {
+        transferSession?.let { return it }
+        memScoped {
+            val sessionRef = alloc<VTPixelTransferSessionRefVar>()
+            if (VTPixelTransferSessionCreate(null, sessionRef.ptr) == noErr.toInt()) {
+                transferSession = sessionRef.value
+            }
+        }
+        return transferSession
+    }
+
     private fun getOrCreatePool(width: ULong, height: ULong): CVPixelBufferPoolRef? {
-        bufferPool?.let { return it }
+        bufferPool?.let { pool ->
+            if (width == poolWidth && height == poolHeight) return pool
+            CVPixelBufferPoolRelease(pool)
+            bufferPool = null
+        }
         memScoped {
             val fmt = alloc<IntVar> { value = kCVPixelFormatType_32BGRA.toInt() }
             val w = alloc<IntVar> { value = width.toInt() }
@@ -174,6 +207,8 @@ internal class TextDelegate(
             val status = CVPixelBufferPoolCreate(null, null, attrs, poolRef.ptr)
             if (status == kCVReturnSuccess) {
                 bufferPool = poolRef.value
+                poolWidth = width
+                poolHeight = height
             }
 
             CFRelease(fmtNum)
@@ -185,9 +220,8 @@ internal class TextDelegate(
     }
 
     private fun copyPixelBuffer(source: CVPixelBufferRef): CVPixelBufferRef? {
-        val width = CVPixelBufferGetWidth(source)
-        val height = CVPixelBufferGetHeight(source)
-        val pool = getOrCreatePool(width, height) ?: return null
+        val pool = getOrCreatePool(CVPixelBufferGetWidth(source), CVPixelBufferGetHeight(source)) ?: return null
+        val transferSession = getOrCreateTransferSession() ?: return null
 
         memScoped {
             val destRef = alloc<CVPixelBufferRefVar>()
@@ -195,18 +229,10 @@ internal class TextDelegate(
             if (status != kCVReturnSuccess) return null
             val dest = destRef.value ?: return null
 
-            CVPixelBufferLockBaseAddress(source, kCVPixelBufferLock_ReadOnly)
-            CVPixelBufferLockBaseAddress(dest, 0u)
-
-            val srcBase = CVPixelBufferGetBaseAddress(source)
-            val dstBase = CVPixelBufferGetBaseAddress(dest)
-            val bytesPerRow = CVPixelBufferGetBytesPerRow(source)
-
-            memcpy(dstBase, srcBase, (bytesPerRow * height).convert())
-
-            CVPixelBufferUnlockBaseAddress(dest, 0u)
-            CVPixelBufferUnlockBaseAddress(source, kCVPixelBufferLock_ReadOnly)
-
+            if (VTPixelTransferSessionTransferImage(transferSession, source, dest) != noErr.toInt()) {
+                CVPixelBufferRelease(dest)
+                return null
+            }
             return dest
         }
     }

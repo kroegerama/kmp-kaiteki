@@ -4,19 +4,20 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.Preview
 import androidx.camera.viewfinder.compose.MutableCoordinateTransformer
 import androidx.camera.viewfinder.core.ImplementationMode
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -59,91 +61,81 @@ internal actual fun PlatformCameraView(
     }
     RotationSync(controller)
 
-    Crossfade(
-        targetState = surfaceRequest,
-        animationSpec = tween(700),
-        modifier = modifier
-    ) { request ->
-        request ?: return@Crossfade
+    Box(modifier = modifier) {
+        val request = surfaceRequest
+        if (request != null) key(request) {
+            val coordinateTransformer = remember { MutableCoordinateTransformer() }
+            // CameraXViewfinder replaces the matrix instance on every placement pass, so the
+            // initial instance identifies "no transform published yet" even if a published
+            // transform happens to be the identity.
+            val initialTransformMatrix = remember { coordinateTransformer.transformMatrix }
+            val density = LocalDensity.current
+            var viewSize by remember { mutableStateOf(IntSize.Zero) }
+            var streamState by remember { mutableIntStateOf(Preview.STREAM_STATE_IDLE) }
+            val alpha by animateFloatAsState(
+                targetValue = if (streamState == Preview.STREAM_STATE_STREAMING) 1f else 0f,
+                animationSpec = tween(700)
+            )
 
-        val coordinateTransformer = remember { MutableCoordinateTransformer() }
-        // CameraXViewfinder replaces the matrix instance on every placement pass, so the
-        // initial instance identifies "no transform published yet" even if a published
-        // transform happens to be the identity.
-        val initialTransformMatrix = remember { coordinateTransformer.transformMatrix }
-        val density = LocalDensity.current
-        var viewSize by remember { mutableStateOf(IntSize.Zero) }
-
-        DisposableEffect(controller, coordinateTransformer) {
-            val mapper: (Offset) -> Offset? = { coords ->
-                val transformMatrix = coordinateTransformer.transformMatrix
-                if (transformMatrix.values === initialTransformMatrix.values) {
-                    null
-                } else {
-                    coords.denormalize(viewSize.width.toFloat(), viewSize.height.toFloat())?.let(transformMatrix::map)
-                }
-            }
-            controller.viewToSurfaceMapper = mapper
-            // During a Crossfade the outgoing viewfinder is disposed after the incoming one attached.
-            onDispose {
-                if (controller.viewToSurfaceMapper === mapper) controller.viewToSurfaceMapper = null
-            }
-        }
-
-        LaunchedEffect(request, analysisRegion, density) {
-            if (analysisRegion !is AnalysisRegion.VisibleArea) {
-                controller.updateAnalysisRoi(null, null)
-                return@LaunchedEffect
-            }
-            val insetPx = with(density) { analysisRegion.inset.toPx() }
-            snapshotFlow {
-                val transformMatrix = coordinateTransformer.transformMatrix
-                    .takeUnless { it.values === initialTransformMatrix.values }
-                computeAnalysisRoi(insetPx, viewSize, transformMatrix, request.resolution)
-            }.collect { (viewportRect, viewfinderRect) ->
-                controller.updateAnalysisRoi(viewportRect, viewfinderRect)
-            }
-        }
-
-        CameraXViewfinder(
-            surfaceRequest = request,
-            // EMBEDDED (TextureView) is rendered inside the view hierarchy, so Compose
-            // clipping and transformations (e.g. predictive back) apply to the preview.
-            implementationMode = ImplementationMode.EMBEDDED,
-            coordinateTransformer = coordinateTransformer,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .onSizeChanged { viewSize = it }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        do {
-                            val event = awaitPointerEvent()
-                            if (event.changes.count { it.pressed } > 1) {
-                                val zoomChange = event.calculateZoom()
-                                if (zoomChange != 1f) {
-                                    controller.setZoomRatio(controller.zoomRatio * zoomChange)
-                                }
-                                event.changes.forEach { it.consume() }
-                            }
-                        } while (event.changes.any { it.pressed })
+            DisposableEffect(controller, coordinateTransformer) {
+                val mapper: (Offset) -> Offset? = { coords ->
+                    val transformMatrix = coordinateTransformer.transformMatrix
+                    if (transformMatrix.values === initialTransformMatrix.values) {
+                        null
+                    } else {
+                        coords.denormalize(viewSize.width.toFloat(), viewSize.height.toFloat())?.let(transformMatrix::map)
                     }
                 }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onLongPress = {
-                            controller.toggleTorch()
-                        },
-                        onDoubleTap = {
-                            controller.setZoomRatio(if (controller.zoomRatio <= 1.5f) 2f else 1f)
-                        },
-                        onTap = { offset ->
-                            controller.focus(Offset(offset.x / size.width, offset.y / size.height))
-                        }
-                    )
+                controller.viewToSurfaceMapper = mapper
+                // Only clear the mapper if no other viewfinder has replaced it in the meantime.
+                onDispose {
+                    if (controller.viewToSurfaceMapper === mapper) controller.viewToSurfaceMapper = null
                 }
-        )
+            }
+
+            LaunchedEffect(request, analysisRegion, density) {
+                if (analysisRegion !is AnalysisRegion.VisibleArea) {
+                    controller.updateAnalysisRoi(null, null)
+                    return@LaunchedEffect
+                }
+                val insetPx = with(density) { analysisRegion.inset.toPx() }
+                snapshotFlow {
+                    val transformMatrix = coordinateTransformer.transformMatrix
+                        .takeUnless { it.values === initialTransformMatrix.values }
+                    computeAnalysisRoi(insetPx, viewSize, transformMatrix, request.resolution)
+                }.collect { (viewportRect, viewfinderRect) ->
+                    controller.updateAnalysisRoi(viewportRect, viewfinderRect)
+                }
+            }
+
+            CameraXViewfinder(
+                surfaceRequest = request,
+                // EMBEDDED (TextureView) is rendered inside the view hierarchy, so Compose
+                // clipping and transformations (e.g. predictive back) apply to the preview.
+                implementationMode = ImplementationMode.EMBEDDED,
+                coordinateTransformer = coordinateTransformer,
+                contentScale = ContentScale.Crop,
+                onStreamStateChanged = { streamState = it },
+                isPinchToZoomEnabled = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { this.alpha = alpha }
+                    .onSizeChanged { viewSize = it }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onLongPress = {
+                                controller.toggleTorch()
+                            },
+                            onDoubleTap = {
+                                controller.setZoomRatio(if (controller.zoomRatio <= 1.5f) 2f else 1f)
+                            },
+                            onTap = { offset ->
+                                controller.focus(Offset(offset.x / size.width, offset.y / size.height))
+                            }
+                        )
+                    }
+            )
+        }
     }
 }
 

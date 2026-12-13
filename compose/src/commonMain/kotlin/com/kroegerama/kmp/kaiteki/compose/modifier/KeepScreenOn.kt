@@ -9,4 +9,8 @@ import androidx.compose.ui.Modifier
  * On Android this delegates to the platform `keepScreenOn` flag, on iOS it toggles
  * `UIApplication.idleTimerDisabled`.
  */
+@Deprecated(
+    message = "Compose UI provides keepScreenOn on all targets.",
+    replaceWith = ReplaceWith("this.keepScreenOn()", "androidx.compose.ui.keepScreenOn"),
+)
 public expect fun Modifier.keepScreenOn(): Modifier

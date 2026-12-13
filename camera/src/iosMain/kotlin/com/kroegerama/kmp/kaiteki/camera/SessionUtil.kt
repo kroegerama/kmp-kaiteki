@@ -19,14 +19,11 @@ internal inline fun AVCaptureSession.withConfiguration(
 @ExperimentalKaitekiCameraApi
 @OptIn(ExperimentalForeignApi::class)
 internal fun AVCaptureDevice.withConfiguration(block: AVCaptureDevice.() -> Unit) {
+    if (!lockForConfiguration(null)) return
     try {
-        lockForConfiguration(null)
         block()
-        unlockForConfiguration()
     } catch (_: Exception) {
-        try {
-            unlockForConfiguration()
-        } catch (_: Exception) {
-        }
+    } finally {
+        unlockForConfiguration()
     }
 }

@@ -11,13 +11,10 @@ kotlin {
     explicitApi()
 
     compilerOptions {
-        apiVersion = KotlinVersion.KOTLIN_2_2
-        languageVersion = KotlinVersion.KOTLIN_2_2
+        apiVersion = KotlinVersion.KOTLIN_2_4
+        languageVersion = KotlinVersion.KOTLIN_2_4
 
-        freeCompilerArgs.addAll(
-            "-Xcontext-parameters",
-            "-Xexpect-actual-classes",
-        )
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     coreLibrariesVersion = libs.versions.kotlin.coreLibraries.get()
 

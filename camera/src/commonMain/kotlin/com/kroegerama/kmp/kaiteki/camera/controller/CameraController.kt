@@ -19,12 +19,9 @@ import kotlinx.coroutines.flow.emptyFlow
 internal const val DEFAULT_MIN_OCR_CONFIDENCE: Float = 0.5f
 
 /**
- * Controls the camera shown by [CameraView][com.kroegerama.kmp.kaiteki.camera.compose.CameraView].
- *
- * Obtain instances via [rememberCameraController]. Not intended to be implemented by library consumers.
- *
- * [zoomRatio], [torchEnabled] and [torchAvailable] are backed by snapshot state —
- * reading them in composition triggers recomposition when they change.
+ * Controls the camera shown by [CameraView][com.kroegerama.kmp.kaiteki.camera.compose.CameraView]; obtain instances via
+ * [rememberCameraController] instead of implementing it. [zoomRatio], [torchEnabled] and [torchAvailable] are snapshot state,
+ * so reading them in composition recomposes when they change.
  */
 @Stable
 @ExperimentalKaitekiCameraApi

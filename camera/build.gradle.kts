@@ -13,8 +13,8 @@ kotlin {
     explicitApi()
 
     compilerOptions {
-        apiVersion = KotlinVersion.KOTLIN_2_2
-        languageVersion = KotlinVersion.KOTLIN_2_2
+        apiVersion = KotlinVersion.KOTLIN_2_4
+        languageVersion = KotlinVersion.KOTLIN_2_4
 
         optIn.addAll(
             "kotlin.contracts.ExperimentalContracts",
@@ -42,7 +42,13 @@ kotlin {
             moduleName = "kmp.kaiteki.camera"
         }
 
+        androidResources {
+            enable = true
+        }
+
         withHostTest {}
+
+        withDeviceTest {}
     }
 
     iosArm64()
@@ -72,6 +78,9 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.compose.uiTooling)
         }
     }
 }

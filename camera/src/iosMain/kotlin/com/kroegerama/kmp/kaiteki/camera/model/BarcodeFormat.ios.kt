@@ -12,6 +12,7 @@ import platform.AVFoundation.AVMetadataObjectTypeDataMatrixCode
 import platform.AVFoundation.AVMetadataObjectTypeEAN13Code
 import platform.AVFoundation.AVMetadataObjectTypeEAN8Code
 import platform.AVFoundation.AVMetadataObjectTypeITF14Code
+import platform.AVFoundation.AVMetadataObjectTypeInterleaved2of5Code
 import platform.AVFoundation.AVMetadataObjectTypePDF417Code
 import platform.AVFoundation.AVMetadataObjectTypeQRCode
 import platform.AVFoundation.AVMetadataObjectTypeUPCECode
@@ -36,6 +37,12 @@ public actual enum class BarcodeFormat(
     UPC_A(AVMetadataObjectTypeEAN13Code),
     UPC_E(AVMetadataObjectTypeUPCECode);
 
+    internal val metadataObjectTypes: List<AVMetadataObjectType>
+        get() = when (this) {
+            ITF -> listOf(AVMetadataObjectTypeInterleaved2of5Code, AVMetadataObjectTypeITF14Code)
+            else -> listOf(platformBarcodeFormat)
+        }
+
     public companion object {
         public fun fromPlatformBarcodeFormat(
             readable: AVMetadataMachineReadableCodeObject
@@ -56,7 +63,7 @@ public actual enum class BarcodeFormat(
                 }
             }
 
-            AVMetadataObjectTypeITF14Code -> ITF
+            AVMetadataObjectTypeInterleaved2of5Code, AVMetadataObjectTypeITF14Code -> ITF
             AVMetadataObjectTypePDF417Code -> PDF_417
             AVMetadataObjectTypeQRCode -> QR_CODE
             AVMetadataObjectTypeUPCECode -> UPC_E

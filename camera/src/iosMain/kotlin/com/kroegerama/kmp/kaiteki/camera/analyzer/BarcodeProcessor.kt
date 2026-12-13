@@ -25,6 +25,7 @@ import platform.Vision.VNBarcodeSymbologyCode93
 import platform.Vision.VNBarcodeSymbologyDataMatrix
 import platform.Vision.VNBarcodeSymbologyEAN13
 import platform.Vision.VNBarcodeSymbologyEAN8
+import platform.Vision.VNBarcodeSymbologyI2of5
 import platform.Vision.VNBarcodeSymbologyITF14
 import platform.Vision.VNBarcodeSymbologyPDF417
 import platform.Vision.VNBarcodeSymbologyQR
@@ -33,22 +34,22 @@ import platform.Vision.VNDetectBarcodesRequest
 import platform.Vision.VNImageRequestHandler
 
 @ExperimentalKaitekiCameraApi
-private val BarcodeFormat.symbology: VNBarcodeSymbology
+private val BarcodeFormat.symbologies: List<VNBarcodeSymbology>
     get() = when (this) {
-        BarcodeFormat.AZTEC -> VNBarcodeSymbologyAztec
-        BarcodeFormat.CODE_128 -> VNBarcodeSymbologyCode128
-        BarcodeFormat.CODE_39 -> VNBarcodeSymbologyCode39
-        BarcodeFormat.CODE_93 -> VNBarcodeSymbologyCode93
-        BarcodeFormat.CODABAR -> VNBarcodeSymbologyCodabar
-        BarcodeFormat.DATA_MATRIX -> VNBarcodeSymbologyDataMatrix
-        BarcodeFormat.EAN_13 -> VNBarcodeSymbologyEAN13
-        BarcodeFormat.EAN_8 -> VNBarcodeSymbologyEAN8
-        BarcodeFormat.ITF -> VNBarcodeSymbologyITF14
-        BarcodeFormat.PDF_417 -> VNBarcodeSymbologyPDF417
-        BarcodeFormat.QR_CODE -> VNBarcodeSymbologyQR
+        BarcodeFormat.AZTEC -> listOf(VNBarcodeSymbologyAztec)
+        BarcodeFormat.CODE_128 -> listOf(VNBarcodeSymbologyCode128)
+        BarcodeFormat.CODE_39 -> listOf(VNBarcodeSymbologyCode39)
+        BarcodeFormat.CODE_93 -> listOf(VNBarcodeSymbologyCode93)
+        BarcodeFormat.CODABAR -> listOf(VNBarcodeSymbologyCodabar)
+        BarcodeFormat.DATA_MATRIX -> listOf(VNBarcodeSymbologyDataMatrix)
+        BarcodeFormat.EAN_13 -> listOf(VNBarcodeSymbologyEAN13)
+        BarcodeFormat.EAN_8 -> listOf(VNBarcodeSymbologyEAN8)
+        BarcodeFormat.ITF -> listOf(VNBarcodeSymbologyI2of5, VNBarcodeSymbologyITF14)
+        BarcodeFormat.PDF_417 -> listOf(VNBarcodeSymbologyPDF417)
+        BarcodeFormat.QR_CODE -> listOf(VNBarcodeSymbologyQR)
         // UPC-A = EAN13 with stripped leading zero
-        BarcodeFormat.UPC_A -> VNBarcodeSymbologyEAN13
-        BarcodeFormat.UPC_E -> VNBarcodeSymbologyUPCE
+        BarcodeFormat.UPC_A -> listOf(VNBarcodeSymbologyEAN13)
+        BarcodeFormat.UPC_E -> listOf(VNBarcodeSymbologyUPCE)
     }
 
 @ExperimentalKaitekiCameraApi
@@ -68,7 +69,7 @@ private fun barcodeFormat(symbology: VNBarcodeSymbology, content: String): Barco
         }
     }
 
-    VNBarcodeSymbologyITF14 -> BarcodeFormat.ITF
+    VNBarcodeSymbologyI2of5, VNBarcodeSymbologyITF14 -> BarcodeFormat.ITF
     VNBarcodeSymbologyPDF417 -> BarcodeFormat.PDF_417
     VNBarcodeSymbologyQR -> BarcodeFormat.QR_CODE
     VNBarcodeSymbologyUPCE -> BarcodeFormat.UPC_E
@@ -88,7 +89,7 @@ public class BarcodeProcessor(
 ) {
     private val requestSymbologies: List<VNBarcodeSymbology> = when (formats.size) {
         0 -> error("formats must not be empty")
-        else -> formats.map { it.symbology }.distinct()
+        else -> formats.flatMap { it.symbologies }.distinct()
     }
 
     /**

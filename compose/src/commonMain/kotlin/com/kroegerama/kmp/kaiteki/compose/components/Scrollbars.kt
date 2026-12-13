@@ -39,6 +39,9 @@ import kotlin.math.max
  * @param minThumbHeight Minimum thumb height, so it stays grabbable for very long content.
  * @param color Color of the thumb.
  */
+@Deprecated(
+    "Apply Modifier.nonInteractiveScrollbar(scrollState.scrollIndicatorState, Orientation.Vertical) from material3 to the scrolling container."
+)
 @Composable
 public fun VerticalScrollbar(
     scrollState: ScrollState,
@@ -82,6 +85,9 @@ public fun VerticalScrollbar(
  * @param minThumbWidth Minimum thumb width, so it stays grabbable for very wide content.
  * @param color Color of the thumb.
  */
+@Deprecated(
+    "Apply Modifier.nonInteractiveScrollbar(scrollState.scrollIndicatorState, Orientation.Horizontal) from material3 to the scrolling container."
+)
 @Composable
 public fun HorizontalScrollbar(
     scrollState: ScrollState,
@@ -113,6 +119,7 @@ public fun HorizontalScrollbar(
     }
 }
 
+@Suppress("DEPRECATION")
 @Preview
 @Composable
 private fun ButtonPreview() {

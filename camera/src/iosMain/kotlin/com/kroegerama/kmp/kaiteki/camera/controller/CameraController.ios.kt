@@ -93,10 +93,10 @@ internal actual class PlatformCameraController : CameraController {
     @Volatile
     private var analysisGeometry = AnalysisGeometry(roi = null, uprightRotationDegrees = 90)
 
-    // Invoked on the main queue once the session runs, when the analysis region becomes computable.
+    // Invoked on the main queue with the bound device once the session runs, when the analysis region becomes computable.
     // Written on the main thread, read on the session queue.
     @Volatile
-    internal var onSessionStarted: (() -> Unit)? = null
+    internal var onSessionStarted: ((AVCaptureDevice) -> Unit)? = null
 
     // Maps a point normalized to the CameraView bounds to a device point of interest; set on the main thread while the view exists.
     internal var viewToDevicePointMapper: ((Offset) -> Offset?)? = null
@@ -173,7 +173,7 @@ internal actual class PlatformCameraController : CameraController {
             }
             session.startRunning()
             onSessionStarted?.let { callback ->
-                dispatch_async(dispatch_get_main_queue()) { callback() }
+                dispatch_async(dispatch_get_main_queue()) { callback(captureDevice) }
             }
         }
     }
@@ -227,7 +227,7 @@ internal actual class PlatformCameraController : CameraController {
             session.withConfiguration {
                 if (canAddOutput(metadataOutput)) {
                     addOutput(metadataOutput)
-                    metadataOutput.metadataObjectTypes = formats.map { it.platformBarcodeFormat }
+                    metadataOutput.metadataObjectTypes = formats.flatMap { it.metadataObjectTypes }.distinct()
                 }
                 val queue = dispatch_queue_create(
                     label = "MetadataOutputQueue",
@@ -297,7 +297,11 @@ internal actual class PlatformCameraController : CameraController {
                     videoDataOutput.setSampleBufferDelegate(null, null)
                     removeOutput(videoDataOutput)
                 }
-                stableRef.dispose()
+                // The serial output queue runs this after any frame callback still in progress.
+                dispatch_async(videoOutputQueue) {
+                    delegate.dispose()
+                    stableRef.dispose()
+                }
             }
         }
     }.distinctUntilChanged()

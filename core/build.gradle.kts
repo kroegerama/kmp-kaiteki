@@ -40,18 +40,15 @@ kotlin {
     explicitApi()
 
     compilerOptions {
-        apiVersion = KotlinVersion.KOTLIN_2_2
-        languageVersion = KotlinVersion.KOTLIN_2_2
+        apiVersion = KotlinVersion.KOTLIN_2_4
+        languageVersion = KotlinVersion.KOTLIN_2_4
 
         optIn.addAll(
             "kotlin.contracts.ExperimentalContracts",
             "kotlin.time.ExperimentalTime",
             "kotlinx.coroutines.ExperimentalCoroutinesApi"
         )
-        freeCompilerArgs.addAll(
-            "-Xcontext-parameters",
-            "-Xexpect-actual-classes",
-        )
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     coreLibrariesVersion = libs.versions.kotlin.coreLibraries.get()
 
@@ -108,6 +105,7 @@ kotlin {
         }
         androidMain.dependencies {
             api(libs.androidx.startup)
+            implementation(libs.androidx.core)
         }
         jvmMain.dependencies {
             implementation(libs.icu4j)

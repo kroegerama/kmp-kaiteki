@@ -18,24 +18,32 @@ import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.launch
+import platform.AVFoundation.AVCaptureDevice
+import platform.AVFoundation.AVCaptureDeviceRotationCoordinator
 import platform.AVFoundation.AVCaptureVideoPreviewLayer
 import platform.AVFoundation.AVCaptureVideoStabilizationModeCinematicExtended
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectInset
 import platform.CoreGraphics.CGRectZero
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.QuartzCore.CATransaction
 import platform.QuartzCore.kCATransactionDisableActions
+import platform.UIKit.UIDevice
+import platform.UIKit.UIDeviceOrientationDidChangeNotification
 import platform.UIKit.UIGestureRecognizerStateBegan
 import platform.UIKit.UIGestureRecognizerStateChanged
-import platform.UIKit.UIInterfaceOrientationLandscapeLeft
-import platform.UIKit.UIInterfaceOrientationLandscapeRight
-import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
 import platform.UIKit.UILongPressGestureRecognizer
 import platform.UIKit.UIPinchGestureRecognizer
 import platform.UIKit.UITapGestureRecognizer
 import platform.UIKit.UIView
+import platform.darwin.NSObjectProtocol
 import platform.darwin.sel_registerName
+import kotlin.math.roundToInt
+
+// Upright rotation of a portrait interface, used until the rotation coordinator exists.
+private const val DEFAULT_UPRIGHT_ROTATION = 90
 
 @ExperimentalKaitekiCameraApi
 @Composable
@@ -62,7 +70,10 @@ internal actual fun PlatformCameraView(
             val container = CameraPreviewUIView(controller, previewLayer)
             container.layer.addSublayer(previewLayer)
             // The analysis region only converts into output coordinates once the session runs.
-            controller.onSessionStarted = { container.setNeedsLayout() }
+            controller.onSessionStarted = { device ->
+                container.attachRotationCoordinator(device)
+                container.setNeedsLayout()
+            }
             controller.viewToDevicePointMapper = container::devicePointOfInterest
             scope.launch { controller.bindCamera(lifecycleOwner) }
             container
@@ -70,7 +81,8 @@ internal actual fun PlatformCameraView(
         update = { view ->
             view.analysisRegion = analysisRegion
         },
-        onRelease = {
+        onRelease = { view ->
+            view.dispose()
             controller.onSessionStarted = null
             controller.viewToDevicePointMapper = null
             controller.clear()
@@ -91,6 +103,9 @@ private class CameraPreviewUIView(
 ) : UIView(frame = CGRectZero.readValue()) {
 
     private var lastPinchZoom: Double = 1.0
+    private var released = false
+    private var rotationCoordinator: AVCaptureDeviceRotationCoordinator? = null
+    private val orientationObserver: NSObjectProtocol
 
     var analysisRegion: AnalysisRegion = AnalysisRegion.FullFrame
         set(value) {
@@ -129,23 +144,42 @@ private class CameraPreviewUIView(
             action = sel_registerName("handleLongPress:")
         )
         addGestureRecognizer(longPress)
+
+        // A 180 degree turn between the landscape orientations keeps the bounds, so it triggers no layout on its own.
+        UIDevice.currentDevice.beginGeneratingDeviceOrientationNotifications()
+        orientationObserver = NSNotificationCenter.defaultCenter.addObserverForName(
+            name = UIDeviceOrientationDidChangeNotification,
+            `object` = null,
+            queue = NSOperationQueue.mainQueue
+        ) { _ -> setNeedsLayout() }
+    }
+
+    /** Tracks the preview rotation of [device]; called on the main thread. */
+    fun attachRotationCoordinator(device: AVCaptureDevice) {
+        if (released) return
+        rotationCoordinator = AVCaptureDeviceRotationCoordinator(device = device, previewLayer = previewLayer)
+    }
+
+    fun dispose() {
+        if (released) return
+        released = true
+        rotationCoordinator = null
+        NSNotificationCenter.defaultCenter.removeObserver(orientationObserver)
+        UIDevice.currentDevice.endGeneratingDeviceOrientationNotifications()
     }
 
     override fun layoutSubviews() {
         super.layoutSubviews()
+        val previewAngle = rotationCoordinator?.videoRotationAngleForHorizonLevelPreview
         CATransaction.begin()
         CATransaction.setValue(true, kCATransactionDisableActions)
         previewLayer.setFrame(bounds)
-        val orientation = window?.windowScene?.interfaceOrientation
-        val rotationAngle = when (orientation) {
-            UIInterfaceOrientationLandscapeLeft -> 180.0
-            UIInterfaceOrientationLandscapeRight -> 0.0
-            UIInterfaceOrientationPortraitUpsideDown -> 270.0
-            else -> 90.0
+        if (previewAngle != null) {
+            previewLayer.connection?.videoRotationAngle = previewAngle
         }
-        previewLayer.connection?.videoRotationAngle = rotationAngle
         CATransaction.commit()
-        updateAnalysisRoi(rotationAngle.toInt())
+        val uprightRotationDegrees = previewAngle?.let { ((it / 90.0).roundToInt() * 90).mod(360) } ?: DEFAULT_UPRIGHT_ROTATION
+        updateAnalysisRoi(uprightRotationDegrees)
     }
 
     private fun updateAnalysisRoi(uprightRotationDegrees: Int) {

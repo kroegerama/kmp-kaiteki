@@ -85,7 +85,7 @@ dependencies {
 - `Modifier.dashedBorder()` - dashed border with an optional animated "marching ants" effect
 - `Modifier.checkerboard()` - checkerboard background to visualize transparency
 - `Modifier.pressAndHold()` - repeats a click while pressed, accelerating over time
-- `Modifier.keepScreenOn()` - keeps the screen awake (Android flag / iOS `idleTimerDisabled`)
+- `Modifier.keepScreenOn()` - deprecated, use Compose UI's `androidx.compose.ui.keepScreenOn()`
 - `Modifier.cacheSize()` - reuses a previously measured size, e.g. for moveable content
 - `Modifier.blurHash()` - draws a BlurHash placeholder behind the content
 - `Modifier.thumbHash()` - draws a ThumbHash placeholder behind the content
@@ -99,7 +99,7 @@ dependencies {
 - `SegmentedListItemColumn` - column of `SegmentedListItem`s and `Card`s shaped for their position in the group
 - `ExpressivePullToRefreshBox` - pull-to-refresh with the Expressive loading indicator
 - `ResideLayout` + `rememberResideLayoutState()` - side-menu layout where the content pane slides aside with a 3D scale/tilt effect to reveal a menu
-- `VerticalScrollbar` / `HorizontalScrollbar` - lightweight scrollbar thumbs for a `ScrollState`
+- `VerticalScrollbar` / `HorizontalScrollbar` - deprecated, use Material 3's `Modifier.nonInteractiveScrollbar()`
 - `BracketsOverlay` / `BracketsShape` - rounded corner brackets like a QR or document scanner frame
 - `StyledSnackbarHost` + `SnackbarController` - send `SnackbarEvent`s from anywhere, e.g. a ViewModel, rendered with custom shape, colors and layout
 
@@ -164,6 +164,7 @@ dependencies {
 - `BarcodeResult` - includes the normalized bounding box of the detected code (`relativeX/Y/Width/Height`)
 - `CameraController.analysisRegionRect` - the active analysis region in viewfinder coordinates, e.g. for drawing scan brackets
 - Multiplatform API with platform-specific implementations (Android + iOS)
+- Requires iOS 17 or later
 
 ### Permissions (experimental)
 

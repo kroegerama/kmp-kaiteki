@@ -5,6 +5,10 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import platform.UIKit.UIApplication
 
+@Deprecated(
+    message = "Compose UI provides keepScreenOn on all targets.",
+    replaceWith = ReplaceWith("this.keepScreenOn()", "androidx.compose.ui.keepScreenOn"),
+)
 public actual fun Modifier.keepScreenOn(): Modifier = this then KeepScreenOnElement
 
 private data object KeepScreenOnElement : ModifierNodeElement<KeepScreenOnNode>() {
