@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.math.absoluteValue
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -228,5 +229,5 @@ public expect fun defaultLocalizedDateTimeFormatter(
     dateStyle: FormatStyle = FormatStyle.MEDIUM,
     timeStyle: FormatStyle = FormatStyle.SHORT,
     capitalizationMode: CapitalizationMode = CapitalizationMode.NONE,
-    zone: TimeZone = TimeZone.currentSystemDefault()
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone()
 ): LocalizedDateTimeFormatter

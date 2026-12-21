@@ -38,6 +38,7 @@ import com.kroegerama.kmp.kaiteki.locale.PlatformLocale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -61,7 +62,7 @@ public fun rememberLocalizedDateTimeFormatter(
     dateStyle: FormatStyle = FormatStyle.MEDIUM,
     timeStyle: FormatStyle = FormatStyle.SHORT,
     capitalizationMode: CapitalizationMode = CapitalizationMode.NONE,
-    zone: TimeZone = TimeZone.currentSystemDefault()
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone()
 ): LocalizedDateTimeFormatter = remember(locale, dateStyle, timeStyle, capitalizationMode, zone) {
     defaultLocalizedDateTimeFormatter(
         locale = locale.asPlatformLocale(),

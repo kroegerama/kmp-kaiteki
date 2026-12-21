@@ -3,6 +3,7 @@ package com.kroegerama.kmp.kaiteki.datetime
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -24,7 +25,7 @@ public fun LocalDateTime.toJulianDay(): Long = date.toJulianDay()
  * @see [LocalDate.toJulianDay]
  */
 public fun Instant.toJulianDay(
-    timeZone: TimeZone = TimeZone.currentSystemDefault()
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()
 ): Long = toLocalDateTime(timeZone).toJulianDay()
 
 /**
@@ -48,5 +49,5 @@ public infix fun LocalDateTime.dayDistanceTo(other: LocalDateTime): Long =
  */
 public fun Instant.dayDistanceTo(
     other: Instant,
-    timeZone: TimeZone = TimeZone.currentSystemDefault()
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()
 ): Long = toLocalDateTime(timeZone).dayDistanceTo(other.toLocalDateTime(timeZone))

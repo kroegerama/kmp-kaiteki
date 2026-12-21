@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
@@ -12,25 +13,25 @@ import kotlin.time.Clock
 
 /** The current [LocalDateTime] in [timeZone], read from [clock]. */
 public fun LocalDateTime.Companion.now(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     clock: Clock = Clock.System
 ): LocalDateTime = clock.now().toLocalDateTime(timeZone)
 
 /** Today's [LocalDate] in [timeZone], read from [clock]. */
 public fun LocalDate.Companion.now(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     clock: Clock = Clock.System
 ): LocalDate = clock.todayIn(timeZone)
 
 /** The current [LocalTime] in [timeZone], read from [clock]. */
 public fun LocalTime.Companion.now(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     clock: Clock = Clock.System
 ): LocalTime = LocalDateTime.now(timeZone, clock).time
 
 /** The current [YearMonth] in [timeZone], read from [clock]. */
 public fun YearMonth.Companion.now(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     clock: Clock = Clock.System
 ): YearMonth = LocalDate.now(timeZone, clock).yearMonth
 

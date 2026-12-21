@@ -2,7 +2,7 @@ package com.kroegerama.kmp.kaiteki.datetime
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.expect
 import kotlin.time.Duration.Companion.days
@@ -44,7 +44,7 @@ class JulianDayTest {
     @Test
     fun dayDistanceTest() {
         val now = Instant.parse("2025-10-18T12:34:56.789+02:00")
-        val tz = TimeZone.of("Europe/Berlin")
+        val tz = TimeZoneContext.System.get("Europe/Berlin")
 
         expect(-1) { now.minus(1.days).dayDistanceTo(now, tz) }
         expect(0) { now.minus(12.hours).dayDistanceTo(now, tz) }
