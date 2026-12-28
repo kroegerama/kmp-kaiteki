@@ -34,7 +34,7 @@ desugar = "2.1.5"
 mlkit-barcode = "17.3.0"
 mlkit-text = "16.0.1"
 mlkit-vision-common = "17.3.0"
-okio = "3.18.2"
+okio = "3.19.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
